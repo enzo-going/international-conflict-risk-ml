@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
-import joblib
 import pandas as pd
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-MODEL_PATH = PROJECT_ROOT / "outputs" / "models" / "conflict_risk_logistic_regression_pipeline.joblib"
 FEATURES_PATH = PROJECT_ROOT / "outputs" / "models" / "conflict_risk_model_features.json"
 
 OUTPUT_TABLES_DIR = PROJECT_ROOT / "outputs" / "tables"
@@ -72,19 +71,19 @@ def classify_feature_group(feature: str) -> str:
 def main() -> None:
     OUTPUT_TABLES_DIR.mkdir(parents=True, exist_ok=True)
 
-    model_pipeline = joblib.load(MODEL_PATH)
-
     metadata = json.loads(FEATURES_PATH.read_text(encoding="utf-8"))
     feature_columns = metadata["feature_columns"]
+    coefficients = metadata.get("feature_coefficients")
 
-    logistic_model = model_pipeline.named_steps["model"]
-    coefficients = logistic_model.coef_[0]
+    if coefficients is None:
+        raise ValueError("Coefficient metadata is missing. Regenerate it with the model training script.")
 
-    if len(feature_columns) != len(coefficients):
+    if not isinstance(coefficients, list) or len(feature_columns) != len(coefficients):
         raise ValueError(
-            "Feature count mismatch: "
-            f"{len(feature_columns)} feature names vs {len(coefficients)} coefficients."
+            f"Expected one coefficient per feature ({len(feature_columns)} total)."
         )
+    if any(type(value) not in (int, float) or not math.isfinite(value) for value in coefficients):
+        raise ValueError("Feature coefficients must be finite numbers.")
 
     coefficients_df = pd.DataFrame(
         {
@@ -118,7 +117,6 @@ def main() -> None:
     coefficients_df.to_csv(OUTPUT_PATH, index=False)
 
     print("Conflict risk model coefficient inspection completed.")
-    print(f"Model: {MODEL_PATH}")
     print(f"Feature metadata: {FEATURES_PATH}")
     print(f"Output: {OUTPUT_PATH}")
     print()
