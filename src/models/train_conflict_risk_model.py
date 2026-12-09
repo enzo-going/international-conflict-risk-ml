@@ -204,6 +204,7 @@ def main() -> None:
         "test_end_year": int(df.loc[test_mask, "year"].max()),
         "n_features": len(feature_columns),
         "feature_columns": feature_columns,
+        "feature_coefficients": model.named_steps["model"].coef_[0].tolist(),
         "model": "Pipeline(SimpleImputer median -> StandardScaler -> LogisticRegression balanced)",
     }
 
